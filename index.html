@@ -35,7 +35,9 @@
     border: 1.5px dashed var(--line); border-radius: 14px; padding: 18px;
     font: inherit;
   }
-  .drop:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .drop:focus-visible, .btn:focus-visible, .kw:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .kwl { display: block; font-size: 15px; color: var(--muted); margin: 0 0 6px; }
+  .kw { display: block; width: 100%; margin: 0 0 14px; padding: 13px 14px; font: inherit; color: var(--fg); background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; }
   .drop b { display: block; font-size: 18px; margin-bottom: 2px; word-break: break-all; }
   .drop span { color: var(--muted); font-size: 15px; }
   input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -63,6 +65,9 @@
 <main>
   <h1>DumE Assistant Upload Portal</h1>
   <p class="lead">Pick the original file. When your Google account is connected, the portal uploads it to your Drive without the bot having to download it through Telegram.</p>
+
+  <label class="kwl" for="kw">Keyword (optional)</label>
+  <input class="kw" id="kw" type="text" maxlength="60" placeholder="for example: Roof top image" autocomplete="off">
 
   <button class="drop" id="drop" type="button">
     <b id="fname">Choose a file</b>
@@ -144,7 +149,7 @@
 
   async function start() {
     if (busy || !file) return;
-    busy = true; $('go').disabled = true; $('drop').disabled = true;
+    busy = true; $('go').disabled = true; $('drop').disabled = true; $('kw').disabled = true;
     $('meter').style.display = 'block'; progress(0, file.size); lock(true);
     try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
     try {
@@ -156,7 +161,7 @@
       say('Uploading… keep this page open.');
       await put(j.session, file, mime);
       say('Checking that it reached your Drive…');
-      var r2 = await fetch(API + '?op=done&t=' + enc(T) + '&name=' + enc(file.name) + '&size=' + file.size);
+      var r2 = await fetch(API + '?op=done&t=' + enc(T) + '&name=' + enc(file.name) + '&size=' + file.size + '&kw=' + enc($('kw').value.trim()));
       var j2 = await r2.json();
       if (!j2.ok) throw new Error(j2.error || 'The file did not reach your Drive.');
       progress(file.size, file.size);
@@ -166,7 +171,7 @@
     } catch (e) {
       lock(false);
       say((e && e.message ? e.message : 'Upload failed.') + ' The result could not be confirmed. Check your Drive before retrying to avoid a duplicate.', 'bad');
-      $('go').hidden = true; $('again').hidden = false; $('drop').disabled = false;
+      $('go').hidden = true; $('again').hidden = false; $('drop').disabled = false; $('kw').disabled = false;
     } finally {
       busy = false;
       try { if (wake) wake.release(); } catch (e) {}
