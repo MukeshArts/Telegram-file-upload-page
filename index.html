@@ -58,28 +58,13 @@
   #status.ok { color: var(--ok); font-weight: 650; }
   #status.bad { color: var(--bad); font-weight: 600; }
   .note { margin-top: 26px; font-size: 14px; color: var(--muted); }
-  .perm { display: flex; gap: 14px; align-items: center; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 16px; }
-  .sw { position: relative; width: 52px; height: 30px; flex: none; }
-  .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
-  .trk { position: absolute; inset: 0; border-radius: 99px; background: var(--line); transition: background .2s; }
-  .trk::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; }
-  .sw input:checked + .trk { background: var(--ok); }
-  .sw input:checked + .trk::after { transform: translateX(22px); }
-  .sw input:focus-visible + .trk { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .permtxt b { display: block; }
-  .permtxt span { color: var(--muted); font-size: 14px; }
-  @media (prefers-reduced-motion: reduce) { .bar i, .trk, .trk::after { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 </style>
 </head>
 <body>
 <main>
   <h1>DumE Assistant Upload Portal</h1>
   <p class="lead">Pick the original file. When your Google account is connected, the portal uploads it to your Drive without the bot having to download it through Telegram.</p>
-
-  <div class="perm">
-    <label class="sw"><input type="checkbox" id="perm" checked aria-describedby="permHint"><span class="trk"></span></label>
-    <div class="permtxt"><b id="permTitle">Keep permanently</b><span id="permHint">Saved in your Drive. Add a keyword so I can find it later.</span></div>
-  </div>
 
   <label class="kwl" for="kw">Keyword (optional)</label>
   <input class="kw" id="kw" type="text" maxlength="60" placeholder="for example: Roof top image" autocomplete="off">
@@ -145,15 +130,6 @@
   $('again').addEventListener('click', function () { $('again').hidden = true; $('go').hidden = false; start(); });
   $('go').addEventListener('click', start);
 
-  function syncPerm() {
-    var on = $('perm').checked;
-    $('permTitle').textContent = on ? 'Keep permanently' : 'Only for my questions';
-    $('permHint').textContent = on ? 'Saved in your Drive. Add a keyword so I can find it later.' : 'Deleted automatically after 4 hours. Ask me questions about it meanwhile.';
-    $('kw').style.display = on ? 'block' : 'none';
-    var l = document.querySelector('.kwl'); if (l) l.style.display = on ? 'block' : 'none';
-  }
-  $('perm').addEventListener('change', syncPerm); syncPerm();
-
   function put(url, f, mime) {
     return new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest();
@@ -173,29 +149,29 @@
 
   async function start() {
     if (busy || !file) return;
-    busy = true; $('go').disabled = true; $('drop').disabled = true; $('kw').disabled = true; $('perm').disabled = true;
+    busy = true; $('go').disabled = true; $('drop').disabled = true; $('kw').disabled = true;
     $('meter').style.display = 'block'; progress(0, file.size); lock(true);
     try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
     try {
       say('Getting your upload ready…');
       var mime = file.type || 'application/octet-stream';
-      var r = await fetch(API + '?op=init&t=' + enc(T) + '&name=' + enc(file.name) + '&mime=' + enc(mime) + '&size=' + file.size + '&perm=' + ($('perm').checked ? 1 : 0));
+      var r = await fetch(API + '?op=init&t=' + enc(T) + '&name=' + enc(file.name) + '&mime=' + enc(mime) + '&size=' + file.size);
       var j = await r.json();
       if (!j.ok) throw new Error(j.error || 'Could not start the upload.');
       say('Uploading… keep this page open.');
       await put(j.session, file, mime);
       say('Checking that it reached your Drive…');
-      var r2 = await fetch(API + '?op=done&t=' + enc(T) + '&name=' + enc(file.name) + '&size=' + file.size + '&kw=' + enc($('kw').value.trim()) + '&perm=' + ($('perm').checked ? 1 : 0));
+      var r2 = await fetch(API + '?op=done&t=' + enc(T) + '&name=' + enc(file.name) + '&size=' + file.size + '&kw=' + enc($('kw').value.trim()));
       var j2 = await r2.json();
       if (!j2.ok) throw new Error(j2.error || 'The file did not reach your Drive.');
       progress(file.size, file.size);
-      say($('perm').checked ? 'Saved to your Drive ✅ Going back to the chat…' : 'Ready ✅ Ask me about it in the chat. Going back…', 'ok');
+      say('Saved to your Drive ✅ Going back to the chat…', 'ok');
       lock(false);
       setTimeout(function () { if (tgw) { try { tgw.close(); } catch (e) {} } }, 1600);
     } catch (e) {
       lock(false);
       say((e && e.message ? e.message : 'Upload failed.') + ' The result could not be confirmed. Check your Drive before retrying to avoid a duplicate.', 'bad');
-      $('go').hidden = true; $('again').hidden = false; $('drop').disabled = false; $('kw').disabled = false; $('perm').disabled = false;
+      $('go').hidden = true; $('again').hidden = false; $('drop').disabled = false; $('kw').disabled = false;
     } finally {
       busy = false;
       try { if (wake) wake.release(); } catch (e) {}
